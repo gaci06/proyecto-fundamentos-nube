@@ -1,0 +1,22 @@
+[project]
+name = "etl"
+version = "0.1.0"
+description = "ETL de viajes de bici compartida (ene 2025 – jun 2026) desplegada en Azure"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+etl = "etl:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

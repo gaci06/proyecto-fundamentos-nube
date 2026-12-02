@@ -1,0 +1,39 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Datos locales (los originales viven en Blob Storage, nunca en el repo)
+data/
+*.csv
+*.zip
+*.parquet
+
+# Terraform: el estado y las variables con valores reales nunca se suben
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+*.tfplan
+.terraform.tfstate.lock.info
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
