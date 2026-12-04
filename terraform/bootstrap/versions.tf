@@ -1,9 +1,20 @@
-# Bootstrap: se aplica UNA sola vez, en local, por el propietario de la suscripción.
-# Su propio estado es local (terraform.tfstate en esta carpeta, ignorado por git):
-# no hay dónde guardarlo en remoto hasta que exista la cuenta que crea este módulo.
+# Bootstrap: se aplica en local, por el propietario de la suscripción.
+#
+# La primera vez no hay dónde guardar el estado en remoto (la cuenta la crea este
+# módulo), así que se aplica sin el bloque backend y el estado queda en local. Después
+# se migra a la cuenta creada (`terraform init -migrate-state`), con su propia clave,
+# para que esté versionado y no dependa del portátil de nadie.
 
 terraform {
   required_version = ">= 1.11"
+
+  backend "azurerm" {
+    resource_group_name  = "rg-bixi-tfstate"
+    storage_account_name = "stbixitfstatej6soz"
+    container_name       = "tfstate"
+    key                  = "bootstrap.tfstate"
+    use_azuread_auth     = true
+  }
 
   required_providers {
     azurerm = {

@@ -6,7 +6,8 @@ suscripción (rol Owner), porque crea justo lo que el pipeline necesita para pod
 | Recurso | Para qué |
 | --- | --- |
 | `rg-bixi-tfstate` + cuenta `stbixitfstate*` + contenedor `tfstate` | Estado remoto de Terraform. Privada: sin acceso anónimo, sin claves compartidas ni SAS (solo Entra ID), TLS 1.2, versionado y *soft delete* de 30 días |
-| `rg-bixi` | Grupo del proyecto, vacío. El pipeline solo tiene permisos aquí |
+| `rg-bixi` | Grupo del proyecto, vacío. El pipeline solo tiene permisos aquí. Los demás miembros del grupo tienen `Reader` para ver los recursos en el portal |
+| Acceso del grupo al estado | `Storage Blob Data Contributor` sobre el contenedor `tfstate` para los tres miembros (`terraform plan` en local) |
 | `id-bixi-github-plan` | Identidad de los pull requests (OIDC). `Reader`, `Key Vault Secrets User` y `Storage Blob Data Reader` sobre `rg-bixi`; escribe solo en el contenedor del estado (bloqueo) |
 | `id-bixi-github-deploy` | Identidad del job con aprobación en el entorno `production` (OIDC). `Contributor`, `Key Vault Secrets Officer` y `AcrPush` sobre `rg-bixi`, más `Role Based Access Control Administrator` con una condición que solo le deja asignar `AcrPull`, `AcrPush`, `Storage Blob Data Contributor`, `Key Vault Secrets User` y `Key Vault Secrets Officer` |
 | Presupuesto `budget-bixi-mensual` | Avisos por correo al 50 % y 80 % del gasto real y al 100 % del previsto |
@@ -24,17 +25,29 @@ Las credenciales federadas usan el formato inmutable del claim `sub`
 
 Requisitos: Terraform ≥ 1.11 y Azure CLI, con sesión iniciada como Owner de la suscripción.
 
+Su estado está en la misma cuenta que crea, con la clave `bootstrap.tfstate` (versionado y *soft delete*).
+No contiene secretos: no se genera ninguna contraseña ni clave.
+
+**Para cambiar algo del bootstrap** (lo normal a partir de ahora):
+
 ```bash
 az login
 cd terraform/bootstrap
-cp terraform.tfvars.example terraform.tfvars   # rellenar suscripción y correo
+cp terraform.tfvars.example terraform.tfvars   # rellenar suscripción, correos y object ID
 terraform init
+terraform plan
 terraform apply
 ```
 
-El estado de esta carpeta es **local** (`terraform.tfstate`, ignorado por git): no hay dónde guardarlo
-en remoto hasta que exista la cuenta que crea. No contiene secretos (no se genera ninguna contraseña
-ni clave), y si se perdiera bastaría con importar los recursos.
+**Desde cero, si la cuenta del estado no existiera** (huevo y gallina: el estado no se puede guardar en
+una cuenta que todavía no existe):
+
+1. Comentar el bloque `backend "azurerm"` de `versions.tf`.
+2. `terraform init` y `terraform apply`: el estado queda en local.
+3. Si cambia el nombre de la cuenta (lleva sufijo aleatorio), actualizarlo en el bloque `backend` de
+   `versions.tf` y en el de `terraform/versions.tf`.
+4. Descomentar el bloque y `terraform init -migrate-state`: el estado se copia a la cuenta.
+5. Borrar el `terraform.tfstate` local.
 
 ## Después de aplicarlo
 

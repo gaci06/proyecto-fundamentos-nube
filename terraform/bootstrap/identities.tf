@@ -43,30 +43,27 @@ resource "azurerm_user_assigned_identity" "deploy" {
 # --- Credenciales federadas ------------------------------------------------
 
 resource "azurerm_federated_identity_credential" "plan_pr" {
-  name                = "github-pull-request"
-  resource_group_name = azurerm_resource_group.tfstate.name
-  parent_id           = azurerm_user_assigned_identity.plan.id
-  issuer              = local.gh_issuer
-  audience            = local.gh_audience
-  subject             = "${local.gh_sub_prefix}:pull_request"
+  name                      = "github-pull-request"
+  user_assigned_identity_id = azurerm_user_assigned_identity.plan.id
+  issuer                    = local.gh_issuer
+  audience                  = local.gh_audience
+  subject                   = "${local.gh_sub_prefix}:pull_request"
 }
 
 resource "azurerm_federated_identity_credential" "plan_main" {
-  name                = "github-main"
-  resource_group_name = azurerm_resource_group.tfstate.name
-  parent_id           = azurerm_user_assigned_identity.plan.id
-  issuer              = local.gh_issuer
-  audience            = local.gh_audience
-  subject             = "${local.gh_sub_prefix}:ref:refs/heads/main"
+  name                      = "github-main"
+  user_assigned_identity_id = azurerm_user_assigned_identity.plan.id
+  issuer                    = local.gh_issuer
+  audience                  = local.gh_audience
+  subject                   = "${local.gh_sub_prefix}:ref:refs/heads/main"
 }
 
 resource "azurerm_federated_identity_credential" "deploy_env" {
-  name                = "github-env-${var.github.environment}"
-  resource_group_name = azurerm_resource_group.tfstate.name
-  parent_id           = azurerm_user_assigned_identity.deploy.id
-  issuer              = local.gh_issuer
-  audience            = local.gh_audience
-  subject             = "${local.gh_sub_prefix}:environment:${var.github.environment}"
+  name                      = "github-env-${var.github.environment}"
+  user_assigned_identity_id = azurerm_user_assigned_identity.deploy.id
+  issuer                    = local.gh_issuer
+  audience                  = local.gh_audience
+  subject                   = "${local.gh_sub_prefix}:environment:${var.github.environment}"
 }
 
 # --- Roles de plan ----------------------------------------------------------

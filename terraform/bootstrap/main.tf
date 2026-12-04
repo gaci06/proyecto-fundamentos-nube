@@ -87,3 +87,14 @@ resource "azurerm_resource_group" "project" {
   location = var.location
   tags     = local.tags
 }
+
+# Los demás miembros ven los recursos del proyecto en el portal (solo lectura).
+# Se asigna aquí porque la identidad deploy del pipeline no puede asignar Reader.
+resource "azurerm_role_assignment" "project_reader_group" {
+  for_each = toset(var.group_member_object_ids)
+
+  scope                = azurerm_resource_group.project.id
+  role_definition_name = "Reader"
+  principal_id         = each.value
+  principal_type       = "User"
+}
