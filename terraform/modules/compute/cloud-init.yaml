@@ -1,0 +1,11 @@
+#cloud-config
+# Sin secretos: este fichero queda en los metadatos de la VM y en el repo.
+package_update: true
+packages:
+  - docker.io
+  - postgresql-client
+runcmd:
+  - systemctl enable --now docker
+  - usermod -aG docker ${admin_username}
+  # Azure CLI: la VM inicia sesión con su identidad (az login --identity) para ACR y Key Vault.
+  - curl -sL https://aka.ms/InstallAzureCLIDeb | bash
