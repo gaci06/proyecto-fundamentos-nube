@@ -1,6 +1,5 @@
-"""ETL de viajes de bici compartida."""
+"""ETL mensual de viajes BIXI para Montreal."""
 
+from etl.cli import main
 
-def main() -> None:
-    """Punto de entrada de `uv run etl`."""
-    print("etl: pendiente de implementar (extract, transform, load)")
+__all__ = ["main"]
