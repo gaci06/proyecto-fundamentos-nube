@@ -37,3 +37,6 @@ id_rsa*
 Thumbs.db
 .vscode/
 .idea/
+
+# Valores del entorno sin secretos (ver comentario dentro)
+!terraform/prod.tfvars
