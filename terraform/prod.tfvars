@@ -5,10 +5,14 @@ subscription_id = "f4b66d82-e93d-4be4-bebc-2f8d71106d49"
 
 # Cada miembro añade su IP pública por pull request (curl https://api.ipify.org).
 allowed_ips = {
-  gonzalo = "79.148.83.72"
+  gonzalo = "79.148.95.179"
   # david   = ""
   # enrique = ""
 }
+
+# Subir en 1 para rotar las contraseñas de PostgreSQL (se escriben en PostgreSQL y Key Vault).
+# 2: el primer apply no pudo guardar los secretos en Key Vault.
+password_version = 2
 
 group_member_object_ids = [
   "2a29d66b-5dea-4d38-8b48-cfcb0195da7d", # Gonzalo
