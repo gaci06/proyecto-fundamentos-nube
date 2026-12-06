@@ -6,7 +6,7 @@ subscription_id = "f4b66d82-e93d-4be4-bebc-2f8d71106d49"
 # Cada miembro añade su IP pública por pull request (curl https://api.ipify.org).
 allowed_ips = {
   gonzalo = "79.148.95.179"
-  # david   = ""
+  david   = "88.0.127.30"
   # enrique = ""
 }
 
@@ -23,4 +23,5 @@ group_member_object_ids = [
 # Claves públicas (cat ~/.ssh/id_ed25519.pub). Cada miembro añade la suya por PR.
 ssh_public_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHmayYzeUuOTv9SQQWb0SQuRXwDQnriYrJ2F9z3RwPVP", # Gonzalo
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILFTQ302SvqeyZ2mOLWF4WfFNGHYlONK5cFZY/pp7m33", # David
 ]
