@@ -5,6 +5,8 @@ from etl import analysis
 
 
 class FakeCursor:
+    queries = []
+
     def __init__(self):
         self.rows = []
 
@@ -15,6 +17,7 @@ class FakeCursor:
         return None
 
     def execute(self, query, params):
+        self.__class__.queries.append((query, params))
         if "SELECT source_month, count(*)" in query:
             self.rows = [
                 (date(year, month, 1), 1000)
@@ -58,6 +61,7 @@ class FakeConnection:
 
 def test_eda_generates_quality_station_and_normalized_time_outputs(tmp_path, monkeypatch):
     monkeypatch.setattr(analysis, "_connection", FakeConnection)
+    FakeCursor.queries = []
 
     analysis.run_eda(tmp_path)
 
@@ -88,3 +92,19 @@ def test_eda_generates_quality_station_and_normalized_time_outputs(tmp_path, mon
     cleaning = (tmp_path / "cleaning_decisions.md").read_text(encoding="utf-8")
     assert "no elimina" in cleaning
     assert "24 horas" in cleaning
+
+
+def test_rejected_rows_use_latest_succeeded_run_per_month():
+    FakeCursor.queries = []
+
+    analysis._rejected_by_month(FakeConnection())
+
+    rejected_query = next(
+        query
+        for query, _params in FakeCursor.queries
+        if "FROM bixi_rejected_rows" in query
+    )
+    assert "WITH last_runs AS" in rejected_query
+    assert "SELECT DISTINCT ON (source_month)" in rejected_query
+    assert "WHERE status = 'succeeded'" in rejected_query
+    assert "ORDER BY source_month, finished_at DESC" in rejected_query

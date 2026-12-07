@@ -57,6 +57,28 @@ def _monthly_counts(connection: psycopg.Connection) -> dict[date, int]:
         return dict(cursor.fetchall())
 
 
+def _rejected_by_month(connection: psycopg.Connection) -> list[tuple]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            WITH last_runs AS (
+                SELECT DISTINCT ON (source_month) id, source_month
+                FROM bixi_load_runs
+                WHERE status = 'succeeded'
+                  AND source_month BETWEEN %s AND %s
+                ORDER BY source_month, finished_at DESC
+            )
+            SELECT r.reason, l.id, l.source_month, count(*)
+            FROM bixi_rejected_rows AS r
+            JOIN last_runs AS l ON l.id = r.load_run_id
+            GROUP BY r.reason, l.id, l.source_month
+            ORDER BY l.source_month, r.reason
+            """,
+            (START_MONTH, END_MONTH),
+        )
+        return cursor.fetchall()
+
+
 def _validate_month_coverage(monthly: dict[date, int]) -> None:
     required = [date(2025, month, 1) for month in range(1, 13)]
     required.extend(date(2026, month, 1) for month in range(1, 7))
@@ -184,18 +206,7 @@ def run_eda(output_dir: Path) -> None:
             )
             quality = cursor.fetchone()
 
-            cursor.execute(
-                """
-                SELECT r.reason, r.load_run_id, l.source_month, count(*)
-                FROM bixi_rejected_rows AS r
-                JOIN bixi_load_runs AS l ON l.id = r.load_run_id
-                WHERE l.source_month BETWEEN %s AND %s
-                GROUP BY r.reason, r.load_run_id, l.source_month
-                ORDER BY l.source_month, r.reason
-                """,
-                (START_MONTH, END_MONTH),
-            )
-            rejected_by_month = cursor.fetchall()
+            rejected_by_month = _rejected_by_month(connection)
 
             cursor.execute(
                 """
