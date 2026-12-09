@@ -1,5 +1,12 @@
 # Infraestructura (Terraform)
 
+HEAD
+- [`bootstrap/`](bootstrap/README.md): estado remoto, grupo de recursos, identidades OIDC del pipeline y
+  alerta de presupuesto. Se aplica una sola vez en local; es la única excepción a la regla de abajo.
+- Módulos `network`, `storage`, `registry`, `keyvault`, `database` y `compute` (pendiente).
+
+Nadie ejecuta `terraform apply` en local sobre el proyecto: solo el pipeline de GitHub Actions.
+
 - `bootstrap/`: estado remoto, grupo `rg-bixi`, identidades OIDC del pipeline y alerta de presupuesto.
   Se aplica una sola vez en local; es la única excepción a la regla de abajo.
 - Esta carpeta: la infraestructura del proyecto, que **solo despliega el pipeline**.
@@ -36,3 +43,4 @@ terraform plan -lock=false -var-file=prod.tfvars
 ```
 
 Nunca `terraform apply` en local: lo hace el pipeline tras la aprobación en el entorno `production`.
+origin/main
