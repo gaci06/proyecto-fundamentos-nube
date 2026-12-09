@@ -4,10 +4,17 @@ version = "0.1.0"
 description = "ETL de viajes de bici compartida (ene 2025 – jun 2026) desplegada en Azure"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "azure-identity>=1.27.1",
+    "azure-storage-blob>=12.31.1",
+    "matplotlib>=3.11.2",
+    "psycopg[binary]>=3.3.9",
+]
 
 [project.scripts]
 etl = "etl:main"
+eda = "etl.analysis:eda_main"
+predict = "etl.analysis:prediction_main"
 
 [dependency-groups]
 dev = [
