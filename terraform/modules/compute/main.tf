@@ -68,4 +68,11 @@ resource "azurerm_linux_virtual_machine" "this" {
   custom_data = base64encode(templatefile("${path.module}/cloud-init.yaml", { admin_username = var.admin_username }))
 
   tags = var.tags
+
+  # Cambiar admin_ssh_key obliga a Azure a recrear la VM (identidad nueva, disco nuevo
+  # y roles reasignados). Las claves de la lista se aplican al crear la VM; para añadir
+  # una clave a la VM ya creada se usa `az vm user update` (ver terraform/README.md).
+  lifecycle {
+    ignore_changes = [admin_ssh_key]
+  }
 }

@@ -33,6 +33,14 @@ Key Vault: no quedan ni en el estado ni en el plan. Para rotarlas, subir `passwo
 `prod.tfvars` está en el repo a propósito y no contiene secretos: ID de suscripción, IP públicas del grupo,
 object ID de Entra ID y claves SSH **públicas**. Para añadir tu IP o tu clave, abre un PR que lo modifique.
 
+Las claves SSH solo se aplican al crear la VM: Terraform ignora sus cambios (`ignore_changes`) porque
+cambiarlas obligaría a recrear la VM con otra identidad y otro disco. Para que una clave nueva entre en la
+VM que ya existe, además del PR, con la VM encendida:
+
+```bash
+az vm user update -g rg-bixi -n vm-bixi-etl -u azureuser --ssh-key-value "ssh-ed25519 AAAA..."
+```
+
 ## Comprobar un cambio en local (solo lectura)
 
 ```bash
