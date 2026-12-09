@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+terraform
+tests
+data
+reports
+*.csv
+*.zip
+*.parquet
+.env
+.env.*
+*.pem
+*.key

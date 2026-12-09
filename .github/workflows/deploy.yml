@@ -1,0 +1,131 @@
+# Merge en main: tests → aprobación en el entorno `production` → terraform apply →
+# imagen a ACR con el hash del commit → despliegue de la imagen en la VM.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false # nunca cortar un apply a medias
+
+jobs:
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # solo existe dentro del runner
+          POSTGRES_DB: bixi_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bixi_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run pytest -v
+
+  deploy:
+    name: deploy (production)
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # La aprobación de un miembro del grupo se configura en el entorno (Settings → Environments).
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # OIDC con la identidad deploy (federada solo para este entorno)
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      RESOURCE_GROUP: rg-bixi
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login en Azure (OIDC, sin secretos)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false # para leer `terraform output` limpio
+
+      - name: terraform apply
+        working-directory: terraform
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -var-file=prod.tfvars -out=tfplan -no-color
+          terraform apply -input=false -auto-approve tfplan
+
+      - name: Leer las salidas de Terraform
+        id: tf
+        working-directory: terraform
+        run: |
+          for o in acr_name acr_login_server vm_name storage_account_name key_vault_name \
+                   postgres_fqdn postgres_database postgres_admin_login; do
+            echo "$o=$(terraform output -raw $o)" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Construir y publicar la imagen en ACR (etiqueta = hash del commit)
+        id: image
+        run: |
+          image="${{ steps.tf.outputs.acr_login_server }}/bixi-etl:${{ github.sha }}"
+          az acr login --name "${{ steps.tf.outputs.acr_name }}"
+          docker build -t "$image" .
+          docker push "$image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Arrancar PostgreSQL si está parado
+        run: |
+          server="${{ steps.tf.outputs.postgres_fqdn }}"; server="${server%%.*}"
+          state="$(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$server" --query state -o tsv)"
+          if [[ "$state" != "Ready" ]]; then
+            echo "PostgreSQL está en $state: arrancándolo"
+            az postgres flexible-server start -g "$RESOURCE_GROUP" -n "$server" --output none
+          fi
+
+      - name: Desplegar la imagen en la VM
+        run: |
+          # La contraseña de admin solo se usa para crear el esquema y el usuario ETL.
+          # Se enmascara en los logs y viaja como parámetro protegido de run-command.
+          admin_pw="$(az keyvault secret show --vault-name "${{ steps.tf.outputs.key_vault_name }}" \
+            --name pg-admin-password --query value -o tsv)"
+          echo "::add-mask::$admin_pw"
+          chmod +x scripts/run-on-vm.sh
+          scripts/run-on-vm.sh "$RESOURCE_GROUP" "${{ steps.tf.outputs.vm_name }}" deploy scripts/vm-deploy.sh \
+            --parameters \
+              ACR_NAME="${{ steps.tf.outputs.acr_name }}" \
+              IMAGE="${{ steps.image.outputs.image }}" \
+              STORAGE_ACCOUNT="${{ steps.tf.outputs.storage_account_name }}" \
+              KEY_VAULT="${{ steps.tf.outputs.key_vault_name }}" \
+              PG_HOST="${{ steps.tf.outputs.postgres_fqdn }}" \
+              PG_DATABASE="${{ steps.tf.outputs.postgres_database }}" \
+              PG_ADMIN_USER="${{ steps.tf.outputs.postgres_admin_login }}" \
+            --protected-parameters PG_ADMIN_PASSWORD="$admin_pw"
+
+      - name: Resumen
+        run: |
+          {
+            echo "### Desplegado"
+            echo "- Imagen: \`${{ steps.image.outputs.image }}\`"
+            echo "- VM: \`${{ steps.tf.outputs.vm_name }}\`"
+            echo "- Cargar un mes: Actions → *Cargar mes* → Run workflow"
+          } >> "$GITHUB_STEP_SUMMARY"
