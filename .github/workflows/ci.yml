@@ -86,7 +86,7 @@ jobs:
           cid="$(docker create bixi-etl:${{ github.sha }})"
           mkdir -p image-app && docker cp "$cid:/app/src" image-app/ && docker cp "$cid:/app/sql" image-app/
           docker rm "$cid" >/dev/null
-          docker run --rm -v "$PWD/image-app:/scan" ghcr.io/gitleaks/gitleaks:latest \
+          docker run --rm -v "$PWD/image-app:/scan" ghcr.io/gitleaks/gitleaks:v8.30.1 \
             dir /scan --no-banner --redact -v
 
   gitleaks:
@@ -98,5 +98,5 @@ jobs:
           fetch-depth: 0
       - name: Buscar secretos en todos los commits
         run: |
-          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
             git /repo --no-banner --redact -v
