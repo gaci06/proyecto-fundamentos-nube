@@ -1,0 +1,10 @@
+# Copiar a terraform.tfvars (ignorado por git) y rellenar. Nada de esto es secreto,
+# pero el correo y los IDs del grupo no tienen por qué estar en un repo público.
+
+subscription_id       = "00000000-0000-0000-0000-000000000000"
+budget_contact_emails = ["tu-correo@example.com"]
+
+# Object ID de David y Enrique en Entra ID (az ad user show --id <correo> --query id -o tsv)
+group_member_object_ids = []
+
+# budget_amount = 50
