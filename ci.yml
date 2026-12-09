@@ -1,0 +1,102 @@
+# Pull requests: nada se despliega aquí. Revisa Terraform, ejecuta los tests de la
+# ETL contra un PostgreSQL de servicio, construye la imagen (sin publicarla) y busca
+# secretos en el historial.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # solo existe dentro del runner, no es un secreto real
+          POSTGRES_DB: bixi_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bixi_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Instalar dependencias desde uv.lock
+        run: uv sync --locked
+      - name: Tests de la ETL (incluida la ingesta contra PostgreSQL)
+        run: uv run pytest -v
+
+  terraform:
+    name: terraform (fmt, validate, plan)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC: token federado para Azure, sin secretos de cliente
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_PLAN }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+      - name: terraform init
+        run: terraform init -input=false
+      - name: terraform validate
+        run: terraform validate
+      - name: terraform plan
+        # -lock=false: la identidad de PR solo lee; el bloqueo lo toma el despliegue.
+        run: terraform plan -input=false -lock=false -var-file=prod.tfvars -no-color
+
+  docker-build:
+    name: docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir la imagen (sin publicar)
+        run: docker build -t bixi-etl:${{ github.sha }} .
+      - name: La imagen arranca
+        run: docker run --rm bixi-etl:${{ github.sha }} etl --help
+      - name: La imagen no lleva secretos en variables ni en el código copiado
+        run: |
+          if docker inspect bixi-etl:${{ github.sha }} --format '{{json .Config.Env}}' \
+               | grep -Ei 'PASSWORD|SECRET|TOKEN|KEY='; then
+            echo "::error::La imagen define variables con secretos"; exit 1
+          fi
+          cid="$(docker create bixi-etl:${{ github.sha }})"
+          mkdir -p image-app && docker cp "$cid:/app/src" image-app/ && docker cp "$cid:/app/sql" image-app/
+          docker rm "$cid" >/dev/null
+          docker run --rm -v "$PWD/image-app:/scan" ghcr.io/gitleaks/gitleaks:latest \
+            dir /scan --no-banner --redact -v
+
+  gitleaks:
+    name: gitleaks (historial completo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Buscar secretos en todos los commits
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
+            git /repo --no-banner --redact -v

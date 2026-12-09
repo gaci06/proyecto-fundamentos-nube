@@ -1,0 +1,59 @@
+# Lanza la carga de un mes en la VM con la imagen ya desplegada. Útil para la demo:
+# Actions → "Cargar mes" → Run workflow. También requiere aprobación en `production`.
+name: Cargar mes
+
+on:
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Mes a cargar (AAAA-MM, entre 2025-01 y 2026-06)"
+        required: true
+        default: "2025-01"
+      from_blob:
+        description: "Recargar leyendo solo de Blob (sin descargar)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etl-month
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RESOURCE_GROUP: rg-bixi
+      MONTH: ${{ inputs.month }}
+      FROM_BLOB: ${{ inputs.from_blob }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validar el mes
+        run: |
+          [[ "$MONTH" =~ ^(2025-(0[1-9]|1[0-2])|2026-0[1-6])$ ]] || { echo "::error::Mes fuera de la ventana"; exit 1; }
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Ejecutar la ETL en la VM
+        run: |
+          vm="$(az vm list -g "$RESOURCE_GROUP" --query "[0].name" -o tsv)"
+          flag=""; [[ "$FROM_BLOB" == "true" ]] && flag="--from-blob"
+          cat > /tmp/load.sh <<EOF
+          #!/usr/bin/env bash
+          set -euo pipefail
+          /usr/local/bin/bixi-etl --month $MONTH $flag
+          EOF
+          chmod +x scripts/run-on-vm.sh
+          scripts/run-on-vm.sh "$RESOURCE_GROUP" "$vm" "etl-$MONTH" /tmp/load.sh
