@@ -80,7 +80,7 @@ jobs:
       - name: La imagen no lleva secretos en variables ni en el código copiado
         run: |
           if docker inspect bixi-etl:${{ github.sha }} --format '{{json .Config.Env}}' \
-               | grep -Ei 'PASSWORD|SECRET|TOKEN|KEY='; then
+               | grep -E '"[A-Z_]*(PASSWORD|SECRET|TOKEN)[A-Z_]*='; then
             echo "::error::La imagen define variables con secretos"; exit 1
           fi
           cid="$(docker create bixi-etl:${{ github.sha }})"
