@@ -48,6 +48,7 @@ jobs:
       - name: Arrancar PostgreSQL si está parado
         run: |
           server="$(az postgres flexible-server list -g "$RESOURCE_GROUP" --query "[0].name" -o tsv)"
+          [[ -n "$server" ]] || { echo "::error::No hay servidor PostgreSQL en $RESOURCE_GROUP"; exit 1; }
           state="$(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$server" --query state -o tsv)"
           if [[ "$state" != "Ready" ]]; then
             echo "PostgreSQL está en $state: arrancándolo"
