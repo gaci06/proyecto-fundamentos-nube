@@ -98,3 +98,37 @@ resource "azurerm_role_assignment" "project_reader_group" {
   principal_id         = each.value
   principal_type       = "User"
 }
+
+# Los demás miembros pueden encender y apagar la VM y PostgreSQL para no gastar crédito
+# cuando nadie los usa. Rol propio porque "Virtual Machine Contributor" incluye runCommand
+# (ejecutar como root en la VM y usar su identidad) y no hay un rol integrado para
+# arrancar y parar PostgreSQL. No permite modificar, crear ni borrar nada.
+# Se define aquí porque la identidad deploy no puede crear definiciones de rol.
+resource "azurerm_role_definition" "operator" {
+  name        = "Operador ${var.project}"
+  scope       = azurerm_resource_group.project.id
+  description = "Encender y apagar la VM y el servidor PostgreSQL de rg-${var.project}."
+
+  permissions {
+    actions = [
+      "Microsoft.Compute/virtualMachines/read",
+      "Microsoft.Compute/virtualMachines/start/action",
+      "Microsoft.Compute/virtualMachines/deallocate/action",
+      "Microsoft.DBforPostgreSQL/flexibleServers/read",
+      "Microsoft.DBforPostgreSQL/flexibleServers/start/action",
+      "Microsoft.DBforPostgreSQL/flexibleServers/stop/action",
+    ]
+    not_actions = []
+  }
+
+  assignable_scopes = [azurerm_resource_group.project.id]
+}
+
+resource "azurerm_role_assignment" "project_operator_group" {
+  for_each = toset(var.group_member_object_ids)
+
+  scope              = azurerm_resource_group.project.id
+  role_definition_id = azurerm_role_definition.operator.role_definition_resource_id
+  principal_id       = each.value
+  principal_type     = "User"
+}

@@ -6,7 +6,7 @@ suscripción (rol Owner), porque crea justo lo que el pipeline necesita para pod
 | Recurso | Para qué |
 | --- | --- |
 | `rg-bixi-tfstate` + cuenta `stbixitfstate*` + contenedor `tfstate` | Estado remoto de Terraform. Privada: sin acceso anónimo, sin claves compartidas ni SAS (solo Entra ID), TLS 1.2, versionado y *soft delete* de 30 días |
-| `rg-bixi` | Grupo del proyecto, vacío. El pipeline solo tiene permisos aquí. Los demás miembros del grupo tienen `Reader` para ver los recursos en el portal |
+| `rg-bixi` | Grupo del proyecto, vacío. El pipeline solo tiene permisos aquí. Los demás miembros del grupo tienen `Reader` para ver los recursos en el portal y el rol propio `Operador bixi` para encender y apagar la VM y PostgreSQL |
 | Acceso del grupo al estado | `Storage Blob Data Contributor` sobre el contenedor `tfstate` para los tres miembros (`terraform plan` en local) |
 | `id-bixi-github-plan` | Identidad de los pull requests (OIDC). `Reader`, `Key Vault Secrets User` y `Storage Blob Data Reader` sobre `rg-bixi`; escribe solo en el contenedor del estado (bloqueo) |
 | `id-bixi-github-deploy` | Identidad del job con aprobación en el entorno `production` (OIDC). `Contributor`, `Key Vault Secrets Officer` y `AcrPush` sobre `rg-bixi`, más `Role Based Access Control Administrator` con una condición que solo le deja asignar `AcrPull`, `AcrPush`, `Storage Blob Data Contributor`, `Key Vault Secrets User` y `Key Vault Secrets Officer` |
@@ -63,3 +63,14 @@ gh variable set AZURE_CLIENT_ID_DEPLOY --env production --body "$(terraform outp
 ```
 
 El entorno `production` (con los revisores que aprueban) tiene que existir antes del último comando.
+
+## Encender y apagar la VM y PostgreSQL
+
+Cualquier miembro del grupo (rol `Operador bixi`). El deploy los enciende solo, pero no los apaga:
+
+```bash
+az vm start      -g rg-bixi -n vm-bixi-etl
+az vm deallocate -g rg-bixi -n vm-bixi-etl                 # deallocate, no stop: así no se cobra el cómputo
+az postgres flexible-server start -g rg-bixi -n psql-bixi-<sufijo>
+az postgres flexible-server stop  -g rg-bixi -n psql-bixi-<sufijo>
+```
