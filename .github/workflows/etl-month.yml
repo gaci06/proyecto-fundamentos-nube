@@ -45,7 +45,14 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
+      - name: Arrancar PostgreSQL si está parado
+        run: |
+          server="$(az postgres flexible-server list -g "$RESOURCE_GROUP" --query "[0].name" -o tsv)"
+          state="$(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$server" --query state -o tsv)"
+          if [[ "$state" != "Ready" ]]; then
+            echo "PostgreSQL está en $state: arrancándolo"
+            az postgres flexible-server start -g "$RESOURCE_GROUP" -n "$server" --output none
+          fi
       - name: Ejecutar la ETL en la VM
         run: |
           vm="$(az vm list -g "$RESOURCE_GROUP" --query "[0].name" -o tsv)"
