@@ -127,7 +127,15 @@ ssh-keygen -t ed25519                  # si no tienes clave (Enter a todo)
 cat ~/.ssh/id_ed25519.pub              # clave PÚBLICA → ssh_public_keys
 ```
 
-Nunca se cambia nada a mano en el portal: al fusionar el PR lo aplica el pipeline.
+Al fusionar el PR, el pipeline aplica la IP en el NSG y en el firewall de PostgreSQL. La clave SSH, en cambio,
+no llega sola a la VM (Terraform ignora los cambios de `admin_ssh_key` para no recrearla): después del merge,
+Gonzalo la añade con:
+
+```bash
+az vm user update -g rg-bixi -n vm-bixi-etl -u azureuser --ssh-key-value "ssh-ed25519 AAAA..."
+```
+
+Nada más se cambia a mano en el portal.
 
 ### Ver la infraestructura (solo lectura)
 
@@ -222,7 +230,7 @@ az vm deallocate -g rg-bixi -n vm-bixi-etl
 az postgres flexible-server stop -g rg-bixi -n "$(cd terraform && terraform output -raw postgres_fqdn | cut -d. -f1)"
 ```
 
-El siguiente despliegue o carga los vuelve a arrancar. PostgreSQL se enciende solo a los 7 días.
+El siguiente despliegue o carga los vuelve a arrancar. PostgreSQL se enciende solo a los 7 días. Los tres miembros tienen el rol `Operador bixi`, que solo permite encender y apagar la VM y PostgreSQL. La carga con *Cargar mes* también los arranca si están parados.
 
 ## 10. Reglas del repositorio
 

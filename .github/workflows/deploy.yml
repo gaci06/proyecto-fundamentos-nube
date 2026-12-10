@@ -62,7 +62,16 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
+      - name: Arrancar PostgreSQL si está parado (el plan necesita leerlo)
+        run: |
+          server="$(az postgres flexible-server list -g "$RESOURCE_GROUP" --query "[0].name" -o tsv)"
+          if [[ -n "$server" ]]; then
+            state="$(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$server" --query state -o tsv)"
+            if [[ "$state" != "Ready" ]]; then
+              echo "PostgreSQL está en $state: arrancándolo"
+              az postgres flexible-server start -g "$RESOURCE_GROUP" -n "$server" --output none
+            fi
+          fi
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.11.4
@@ -92,15 +101,6 @@ jobs:
           docker build -t "$image" .
           docker push "$image"
           echo "image=$image" >> "$GITHUB_OUTPUT"
-
-      - name: Arrancar PostgreSQL si está parado
-        run: |
-          server="${{ steps.tf.outputs.postgres_fqdn }}"; server="${server%%.*}"
-          state="$(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$server" --query state -o tsv)"
-          if [[ "$state" != "Ready" ]]; then
-            echo "PostgreSQL está en $state: arrancándolo"
-            az postgres flexible-server start -g "$RESOURCE_GROUP" -n "$server" --output none
-          fi
 
       - name: Desplegar la imagen en la VM
         run: |
