@@ -230,7 +230,7 @@ az vm deallocate -g rg-bixi -n vm-bixi-etl
 az postgres flexible-server stop -g rg-bixi -n "$(cd terraform && terraform output -raw postgres_fqdn | cut -d. -f1)"
 ```
 
-El siguiente despliegue o carga los vuelve a arrancar. PostgreSQL se enciende solo a los 7 días. Los tres miembros tienen el rol `Operador bixi`, que solo permite encender y apagar la VM y PostgreSQL. La carga con *Cargar mes* también los arranca si están parados.
+El siguiente despliegue o carga los vuelve a arrancar. PostgreSQL se enciende solo a los 7 días. David y Enrique tienen el rol `Operador bixi`, que solo permite encender y apagar la VM y PostgreSQL (Gonzalo es Owner). La carga con *Cargar mes* y el despliegue también los arrancan si están parados. Ojo: el `terraform plan` de cada pull request necesita PostgreSQL encendido, porque su identidad solo lee y no puede arrancarlo. Si está apagado, enciéndelo antes de abrir o actualizar un PR.
 
 ## 10. Reglas del repositorio
 
