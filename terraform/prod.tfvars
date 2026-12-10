@@ -6,7 +6,7 @@ subscription_id = "f4b66d82-e93d-4be4-bebc-2f8d71106d49"
 # Cada miembro añade su IP pública por pull request (curl https://api.ipify.org).
 allowed_ips = {
   gonzalo = "79.148.95.179"
-  david   = "95.124.166.226"
+  david   = "88.0.127.30"
   enrique = "83.38.220.56"
 }
 
