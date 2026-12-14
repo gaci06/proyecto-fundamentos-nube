@@ -52,7 +52,7 @@ module "network" {
   name                = local.name
   resource_group_name = data.azurerm_resource_group.project.name
   location            = local.location
-  allowed_ips         = values(var.allowed_ips)
+  allowed_ips         = distinct(values(var.allowed_ips)) # una IP compartida (p. ej. la wifi de la UAX) solo una vez
   tags                = local.tags
 }
 
@@ -62,7 +62,7 @@ module "storage" {
   name                = "st${local.name}data${local.suffix}"
   resource_group_name = data.azurerm_resource_group.project.name
   location            = local.location
-  allowed_ips         = values(var.allowed_ips)
+  allowed_ips         = distinct(values(var.allowed_ips)) # una IP compartida (p. ej. la wifi de la UAX) solo una vez
   allowed_subnet_ids  = [module.network.vm_subnet_id]
   tags                = local.tags
 }

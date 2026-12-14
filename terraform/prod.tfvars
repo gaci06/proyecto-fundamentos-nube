@@ -5,9 +5,10 @@ subscription_id = "f4b66d82-e93d-4be4-bebc-2f8d71106d49"
 
 # Cada miembro añade su IP pública por pull request (curl https://api.ipify.org).
 allowed_ips = {
-  gonzalo = "81.33.99.123"
-  david   = "213.27.198.106"
-  enrique = "83.38.220.56"
+  gonzalo     = "81.33.99.123"
+  gonzalo_uax = "213.27.198.106" # wifi de la UAX (la misma que la de David)
+  david       = "213.27.198.106"
+  enrique     = "83.38.220.56"
 }
 
 # Subir en 1 para rotar las contraseñas de PostgreSQL (se escriben en PostgreSQL y Key Vault).

@@ -1,0 +1,76 @@
+# Destruye la infraestructura del proyecto (rg-bixi) con la misma identidad y la misma
+# aprobación que el deploy. Nunca se hace en local. No toca el bootstrap: el grupo
+# rg-bixi, el estado remoto (rg-bixi-tfstate) y las identidades del pipeline sobreviven.
+# Para volver a levantarlo: Actions → Deploy → Run workflow, y después "Cargar mes".
+name: Destroy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Escribe "destroy" para confirmar'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production # mismo grupo que deploy: nunca a la vez que un apply
+  cancel-in-progress: false
+
+jobs:
+  destroy:
+    name: destroy (production)
+    if: inputs.confirm == 'destroy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # OIDC con la identidad deploy (federada solo para este entorno)
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      RESOURCE_GROUP: rg-bixi
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login en Azure (OIDC, sin secretos)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Arrancar PostgreSQL si está parado (el plan necesita leerlo)
+        run: |
+          server="$(az postgres flexible-server list -g "$RESOURCE_GROUP" --query "[0].name" -o tsv)"
+          if [[ -n "$server" ]]; then
+            state="$(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$server" --query state -o tsv)"
+            if [[ "$state" != "Ready" ]]; then
+              echo "PostgreSQL está en $state: arrancándolo"
+              az postgres flexible-server start -g "$RESOURCE_GROUP" -n "$server" --output none
+            fi
+          fi
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+
+      - name: terraform destroy
+        working-directory: terraform
+        run: |
+          terraform init -input=false
+          terraform plan -destroy -input=false -var-file=prod.tfvars -out=destroy.tfplan -no-color
+          terraform apply -input=false destroy.tfplan
+
+      - name: Resumen
+        run: |
+          {
+            echo "### Infraestructura destruida"
+            echo "- \`rg-bixi\` queda vacío (lo gestiona el bootstrap)."
+            echo "- Estado remoto e identidades intactos en \`rg-bixi-tfstate\`."
+            echo "- Recrear: Actions → *Deploy* → Run workflow; datos: *Cargar mes*."
+          } >> "$GITHUB_STEP_SUMMARY"
